@@ -247,6 +247,23 @@
   .lista-pagadas .venta .monto{color:var(--ink-soft)}
   .check{color:var(--green);font-weight:700}
 
+  /* ---- reinicio ---- */
+  .peligro{
+    display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;
+    padding:16px 18px;border-radius:12px;
+    border:1px dashed color-mix(in srgb,var(--red) 45%,var(--line));
+    background:color-mix(in srgb,var(--red) 5%,transparent);
+  }
+  .peligro-texto{max-width:52ch}
+  .peligro h2{color:var(--red)}
+  .peligro p{margin:4px 0 0;font-size:.87rem;color:var(--ink-soft)}
+  .btn-peligro{
+    background:transparent;color:var(--red);padding:10px 16px;white-space:nowrap;
+    border-color:color-mix(in srgb,var(--red) 45%,var(--line));
+  }
+  .btn-peligro:hover{background:color-mix(in srgb,var(--red) 12%,transparent)}
+  .btn-peligro[data-confirm="1"]{border-color:var(--red);border-width:2px;background:color-mix(in srgb,var(--red) 18%,transparent)}
+
   /* ---- pie, toast, dialogo ---- */
   footer{color:var(--ink-soft);font-size:.84rem;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .dot{opacity:.5}
@@ -377,6 +394,14 @@
       </div>
       <div class="lista-pagadas" id="lista-pagadas"></div>
     </details>
+  </section>
+
+  <section class="peligro">
+    <div class="peligro-texto">
+      <h2>Reinicio general</h2>
+      <p>Deja todo en ceros, como el primer día: borra todas las ventas (pagadas y sin pagar), lo que llevas cobrado y tu inversión. No se puede deshacer.</p>
+    </div>
+    <button type="button" class="btn-peligro" id="btn-reinicio">Reiniciar todo</button>
   </section>
 
   <footer>
@@ -655,6 +680,7 @@
     document.getElementById("pagadas-cuenta").textContent = pag.length ? "(" + pag.length + ")" : "(0)";
     document.getElementById("barra-pagadas").hidden = pag.length === 0;
     resetBorrarPagadas();
+    resetReinicio();
     var lp = document.getElementById("lista-pagadas");
     pag.sort(function(a,b){ return (a.pagadoEn||a.fecha) < (b.pagadoEn||b.fecha) ? 1 : -1; });
     lp.innerHTML = pag.length
@@ -894,6 +920,37 @@
   });
   document.getElementById("precio-otro").addEventListener("input", totalVivo);
   document.getElementById("btn-limpiar-venta").addEventListener("click", limpiaVenta);
+
+  /* ---------- reinicio general ---------- */
+  var btnReinicio = document.getElementById("btn-reinicio");
+  var tReinicio;
+  function resetReinicio(){
+    clearTimeout(tReinicio);
+    btnReinicio.dataset.confirm = "";
+    btnReinicio.textContent = "Reiniciar todo";
+  }
+  btnReinicio.addEventListener("click", function(){
+    if(btnReinicio.dataset.confirm !== "1"){
+      btnReinicio.dataset.confirm = "1";
+      btnReinicio.textContent = "Sí, borrar todo y dejar en ceros";
+      clearTimeout(tReinicio);
+      tReinicio = setTimeout(resetReinicio, 6000);
+      return;
+    }
+    var meses = {};
+    ventas.forEach(function(v){ meses[mesDe(v.fecha)] = true; });
+    ventas = [];
+    ejemplo = [];
+    Object.keys(meses).forEach(guardarMes);
+    espejoLocal();
+    config = {inversion:0, cobradoBorrado:0};
+    guardarConfig();
+    resetReinicio();
+    limpiaVenta();
+    document.getElementById("inversion").value = "";
+    pinta();
+    aviso("Todo quedó en ceros");
+  });
 
   /* ---------- inversión ---------- */
   document.getElementById("form-inversion").addEventListener("submit", function(e){
