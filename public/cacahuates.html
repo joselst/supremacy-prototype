@@ -282,7 +282,7 @@
   dialog::backdrop{background:rgba(10,20,18,.45)}
   dialog textarea{
     width:100%;font-family:var(--body);font-size:1rem;color:var(--ink);background:var(--ground);
-    border:1px solid var(--line);border-radius:8px;padding:10px;margin:12px 0;min-height:7rem;
+    border:1px solid var(--line);border-radius:8px;padding:10px;margin:12px 0;min-height:12rem;
     line-height:1.5;
   }
   @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -382,7 +382,7 @@
       <h2>Me deben</h2>
       <span class="eyebrow" id="pendientes-nota"></span>
     </div>
-    <p class="nota-zelle">El recordatorio se copia con tu Zelle: <strong>5209546655</strong></p>
+    <p class="nota-zelle">El recordatorio lleva el detalle de sus compras, el total y tu Zelle: <strong>5209546655</strong></p>
     <div class="grupos" id="grupos"></div>
   </section>
 
@@ -464,11 +464,37 @@
   function mesDe(iso){ return String(iso||hoyISO()).slice(0,7); }
   function idNuevo(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
-  /* ---------- el mensaje de recordatorio (texto tal cual, no editar) ---------- */
+  /* ---------- el mensaje de recordatorio ---------- */
   var ZELLE = "5209546655";
-  function mensajeRecordatorio(total){
-    return "Holaaa, tengo anotado aqui una deuda de $" + dinero(total) + ", no hay prisa pero nomas pra recordarte " +
-           "\nMi Zelle es " + ZELLE;
+
+  function fechaMsg(iso){
+    var pz = String(iso || "").split("-");
+    if(pz.length !== 3) return iso || "";
+    return Number(pz[2]) + " " + (MESES[Number(pz[1]) - 1] || "");
+  }
+
+  // lo que se llevó, en texto plano para WhatsApp
+  function textoLineas(v){
+    if(v.lineas.length === 1){
+      return bolsas(v.lineas[0].cantidad) + " x $" + dinero(v.lineas[0].precio);
+    }
+    return v.lineas.map(function(l){ return cant(l.cantidad) + " x $" + dinero(l.precio); }).join(" + ");
+  }
+
+  function mensajeRecordatorio(items){
+    var orden = items.slice().sort(function(a, b){ return a.fecha < b.fecha ? -1 : 1; });
+    var total = 0;
+    var renglones = orden.map(function(v){
+      total += v.monto;
+      return "- " + fechaMsg(v.fecha) + ": " + textoLineas(v) + " = $" + dinero(v.monto);
+    });
+    return "Holaaa, este es un mensaje de cobro que se envía automáticamente. " +
+           "Si ya pagaste, nomás dime o mándame captura porfa.\n\n" +
+           "Esto es lo que tengo anotado:\n" +
+           renglones.join("\n") + "\n" +
+           "Total: $" + dinero(total) + "\n\n" +
+           "no hay prisa pero nomas pra recordarte \n" +
+           "Mi Zelle es " + ZELLE;
   }
 
   /* ---------- guardado ---------- */
@@ -1035,7 +1061,12 @@
 
     // copiar recordatorio
     if(b.dataset.copiar !== undefined){
-      var texto = mensajeRecordatorio(Number(b.dataset.total) || 0);
+      var quien = b.dataset.copiar.trim().toLowerCase();
+      var suyas = lista().filter(function(v){
+        return !v.pagado && v.cliente.trim().toLowerCase() === quien;
+      });
+      if(!suyas.length) return;
+      var texto = mensajeRecordatorio(suyas);
       var ok = await alPortapapeles(texto);
       if(ok) aviso("Mensaje copiado, ya puedes pegarlo");
       else copiaManual(texto);
